@@ -1,0 +1,9 @@
+provider = "codex" # codex 或 openai
+timeout_seconds = 100
+codex_model = ""
+
+[openai]
+base_url = "https://api.deepseek.com"
+model = "deepseek-flash"
+key_env = "DEEPSEEK_API_KEY"
+json_mode = true
