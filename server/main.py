@@ -125,11 +125,11 @@ async def submit(request: Request):
     if not content or content.startswith("请先替换此模板"):
         raise HTTPException(400, "请先填写 data/profiles 下的个人资料并移除模板首行")
     payload = json.dumps({"资料": content, "偏好": (DATA / "rules.md").read_text(encoding="utf-8-sig"),
-                          "岗位": request.model_dump(exclude={"force_refresh", "job_id"})}, ensure_ascii=False)
+                          "岗位": request.model_dump(exclude={"force_refresh", "job_id", "profile"})}, ensure_ascii=False)
     if len(payload) > 60000:
         raise HTTPException(400, "输入过长，请精简个人资料或岗位描述")
     cfg = app.state.config
-    key = hashlib.sha256(json.dumps([SYSTEM, cfg, request.job_id, payload]).encode()).hexdigest()
+    key = hashlib.sha256(json.dumps([SYSTEM, cfg, request.profile, request.job_id, payload]).encode()).hexdigest()
     if key in pending:
         return tasks[pending[key].get_name()]
     state = dict(task_id=uuid4().hex, job_id=request.job_id, status="queued", cached=False)
@@ -177,4 +177,3 @@ app.include_router(api)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=18765, access_log=False)
-

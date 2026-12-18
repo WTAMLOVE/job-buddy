@@ -98,14 +98,16 @@
     }
   }
   function read() {
-    const scope = visible(document, ['.job-detail-box','.job-detail-container','.job-detail-wrap']) || document;
+    const scope = visible(document, ['.job-detail-container','.job-detail-wrap','.job-detail-box']) || document;
+    const standalone = location.pathname.includes('/job_detail/');
     const get = (where, selectors) => visible(where, selectors)?.innerText.trim() || '';
-    const title = get(scope, ['.job-name','.job-title','h1']) || get(document,['.job-banner h1']);
+    const title = (standalone && get(document,['.job-banner h1','.job-primary h1'])) ||
+      get(scope, ['.job-name','.job-title','h1']);
     const company = get(scope,['.company-name','.company-info h3','.sider-company .title']) ||
       get(document,['.sider-company .title','.company-info a[title]']);
     const description = get(scope,['.job-sec-text','.job-description .text','.job-detail-section .text','.job-sec .text']);
     const link = scope.querySelector('a[href*="/job_detail/"]')?.pathname;
-    const id = location.pathname.includes('/job_detail/') ? location.pathname : scope === document ? '' : link;
+    const id = standalone ? location.pathname : scope === document ? '' : link;
     return {title, company, description, id, url: location.href};
   }
 
@@ -157,7 +159,8 @@
       if (info.profiles.includes(last)) $('profile').value = last;
       ready = info.profiles.length > 0;
       lock(false);
-      message(ready ? '核对岗位后生成，资料将发送给所选引擎' : '请添加 Markdown 简历');
+      message(!ready ? '请添加 Markdown 简历' : read().description.length > 16000 ?
+        '描述已截断，请核对' : '核对岗位后生成，资料将发送给所选引擎');
     } catch (err) { if (connection === attempt) message(err.message); }
   }
   GM_registerMenuCommand('配对本地服务', () => {
