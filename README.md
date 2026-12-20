@@ -28,10 +28,36 @@ pnpm --dir frontend build
 |---|---|---|
 | frontend/.env | FRONTEND_HOST | 0.0.0.0 |
 | frontend/.env | FRONTEND_PORT | 5173 |
+| frontend/.env | BACKEND_URL | http://127.0.0.1:18765 |
 | server/.env | BACKEND_HOST | 0.0.0.0 |
 | server/.env | BACKEND_PORT | 18765 |
 
-Vue 通过相对路径 /api/v1 请求。开发时 Vite 读取 server/.env 中的 BACKEND_HOST 和 BACKEND_PORT，并将请求转发到后端。绑定 0.0.0.0 时使用 127.0.0.1 作为本机代理连接地址，绑定 :: 时使用 ::1。生产构建由 FastAPI 同源托管。服务管理脚本也自动读取这些配置。修改后执行 `./service.sh all restart`。使用 `0.0.0.0` 或 `::` 时服务监听所有对应网络接口，应用无需登录，建议仅在可信网络使用。SSH 转发时按实际端口修改命令。油猴菜单中的「设置后端地址」填写浏览器实际访问的后端地址，非默认主机需按 Tampermonkey 提示授权连接。
+Vue 通过相对路径 /api/v1 请求。Vite 开发服务读取 frontend/.env 中的 BACKEND_URL，将 API 请求转发到后端。前端监听地址、后端监听地址和代理目标分别配置，前端无需读取后端目录。修改配置后重启相应服务。
+
+使用 0.0.0.0 或 :: 时服务监听所有对应网络接口，应用无需登录，仅在可信网络使用。油猴菜单中的「设置后端地址」可填写浏览器能够访问的前端代理地址或 FastAPI 地址。前后端独立部署时填写前端代理地址，管理页和 API 均可通过该地址访问。
+
+## 前后端独立部署
+
+浏览器始终通过前端站点访问 API，前端服务负责代理，后端无需配置跨域访问。
+
+- 同一机器开发使用 BACKEND_URL=http://127.0.0.1:18765。
+- 同一 Docker 网络中，假设后端服务名是 backend，使用 BACKEND_URL=http://backend:18765。
+- 不同服务器使用后端的内网 IP、DNS 名称或 HTTPS 地址，例如 BACKEND_URL=http://192.168.1.20:18765。
+
+生产部署执行 `pnpm --dir frontend build`，将 frontend/dist 的内容部署到 Nginx 的 /usr/share/nginx/html。使用 [frontend/nginx.conf.template](frontend/nginx.conf.template) 生成 Nginx 站点配置，启动时从前端运行环境替换 FRONTEND_HOST、FRONTEND_PORT 和 BACKEND_URL。BACKEND_URL 填写完整的 HTTP(S) 源地址，省略末尾斜杠及路径，确保 /api 请求原样转发。
+
+```bash
+# 在前端容器中设置以下环境变量（示例为同一 Docker 网络）
+export FRONTEND_HOST=0.0.0.0 FRONTEND_PORT=80
+export BACKEND_URL=http://backend:18765
+envsubst '${FRONTEND_HOST} ${FRONTEND_PORT} ${BACKEND_URL}' \
+  < nginx.conf.template > /etc/nginx/conf.d/default.conf
+nginx -g 'daemon off;'
+```
+
+后端容器包含 server、examples，并将 data 目录挂载到持久存储，使用 Python 启动 server/main.py。通过后端环境变量配置 BACKEND_HOST=0.0.0.0 和 BACKEND_PORT=18765。前后端分别启动即可，代理目标可通过运行时环境变量更换，无需重新构建 Vue。
+
+同机使用时，原有 FastAPI 托管 frontend/dist 的方式仍可使用，API 和管理页由同一个服务提供。
 
 ## Linux 开发服务管理
 

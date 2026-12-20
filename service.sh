@@ -29,12 +29,17 @@ fi
 
 # 停止与查看日志仍可在配置文件损坏时使用。
 if [[ $action == start || $action == restart || $action == run || $action == status ]]; then
-    if [[ ! -x $python ]]; then
-        echo "请先运行 uv sync --project server --locked" >&2
-        exit 1
+    if [[ $target == backend || $target == all ]]; then
+        if [[ ! -x $python ]]; then
+            echo "请先运行 uv sync --project server --locked" >&2
+            exit 1
+        fi
+        backend_url=$(PYTHONPATH="$root/server" "$python" -c 'from app.core.listen import service_url; print(service_url("server"))')
     fi
-    backend_url=$(PYTHONPATH="$root/server" "$python" -c 'from app.core.listen import service_url; print(service_url("server"))')
-    frontend_url=$(PYTHONPATH="$root/server" "$python" -c 'from app.core.listen import service_url; print(service_url("frontend"))')
+    if [[ $target == frontend || $target == all ]]; then
+        command -v node >/dev/null || { echo "请先使用 fnm 加载 Node.js" >&2; exit 1; }
+        frontend_url=$(node --input-type=module -e 'import { frontendUrl } from "./frontend/config.js"; console.log(frontendUrl())')
+    fi
 fi
 
 configure() {
