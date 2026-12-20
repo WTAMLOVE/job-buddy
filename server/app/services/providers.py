@@ -3,6 +3,7 @@ import asyncio
 import json
 import os
 import shutil
+import signal
 import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -63,22 +64,18 @@ async def codex(config, payload):
         if config.get("codex_model"):
             args.extend(["--model", config["codex_model"]])
         proc = await asyncio.create_subprocess_exec(
-            *args, "-", cwd=directory, env=env, stdin=asyncio.subprocess.PIPE,
+            *args, "-", cwd=directory, env=env, start_new_session=True,
+            stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
         try:
             await proc.communicate((SYSTEM + "\n" + payload).encode())
         finally:
             if proc.returncode is None:
-                if os.name == "nt":
-                    killer = await asyncio.create_subprocess_exec(
-                        "taskkill.exe", "/PID", str(proc.pid), "/T", "/F",
-                        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-                    await killer.wait()
-                if proc.returncode is None:
-                    try:
-                        proc.kill()
-                    except ProcessLookupError:
-                        pass
+                # Codex 启动器可能派生额外进程，取消时一起终止。
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
                 await proc.wait()
         if proc.returncode or not output.exists():
             raise GenerationError("Codex 调用失败，请检查 CLI 版本、登录、模型或额度")

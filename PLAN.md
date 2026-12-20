@@ -1,7 +1,7 @@
 # JobBuddy 个人版方案
 
 ## 交付范围
-Linux / Windows 单用户。frontend/ 存放 Vue 3 简历管理页。userscript/ 存放 Tampermonkey 脚本，server/ 存放 Python FastAPI 服务。仅主动点击或 Alt+G 后读取当前可见职位，展示岗位和可编辑 JD，生成、编辑、复制，由用户检查并发送。不自动投递。页面结构变化时可手动粘贴。
+Fedora Linux 单用户。frontend/ 存放 Vue 3 简历管理页。userscript/ 存放 Tampermonkey 脚本，server/ 存放 Python FastAPI 服务。仅主动点击或 Alt+G 后读取当前可见职位，展示岗位和可编辑 JD，生成、编辑、复制，由用户检查并发送。不自动投递。页面结构变化时可手动粘贴。
 
 ## 生成流程
 1. 以岗位链接或可见内容识别职位。切换时隔离面板与异步结果，防止串岗。

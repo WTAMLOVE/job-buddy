@@ -4,14 +4,14 @@
 
 ## 启动服务与简历管理页
 
-在项目根目录使用 Python 3.11+、Node.js 22.12+ 和 pnpm 11。Linux 下执行
+Fedora Linux 下使用 uv 管理 Python 3.12（由 `.python-version` 指定），使用 fnm 管理 Node.js 22.12+，使用 pnpm 11 安装前端依赖。首次在项目根目录执行
 
 ```bash
-uv venv --python 3.12
-uv pip install -r server/requirements.txt
+uv venv
+uv pip install --python .venv/bin/python -r server/requirements.txt
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend build
-.venv/bin/python server/main.py
+./start.sh
 ```
 
 打开 [简历管理](http://127.0.0.1:18765/) 新建、重命名、编辑、预览或删除 Markdown 简历。Ctrl+S 或 ⌘S 保存。页面与油猴共用 data/profiles，保存后重新打开油猴面板即可刷新列表。删除文件后历史记录仍保留。
@@ -37,19 +37,9 @@ pnpm --dir frontend build
 
 脚本在后台启动服务，进程信息和日志保存在 `.run/`，`logs` 显示最近 60 行。脚本只管理自己启动的进程。若已用上面的命令手动启动后端，可单独执行 `./scripts/service.sh frontend start`。远端开发时可在 SSH 命令中追加 `-L 5173:127.0.0.1:5173` 转发开发页面。
 
-## Windows 使用准备
+## 配置简历与油猴脚本
 
-需要 Python 3.11 以上、Tampermonkey 和一个可用引擎。在本项目根目录打开 PowerShell。
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r server\requirements.txt
-pnpm --dir frontend install --frozen-lockfile
-pnpm --dir frontend build
-.\start.bat
-```
-
-服务仅监听 127.0.0.1:18765，保留终端，Ctrl+C 停止。首次启动自动复制 examples 中的模板到 data，已有同名文件不会被覆盖。修改配置后重启，资料和规则每次生成时读取。
+`./start.sh` 在前台启动 FastAPI，监听 127.0.0.1:18765，按 Ctrl+C 停止。首次启动自动复制 examples 中的模板到 data，已有同名文件不会被覆盖。修改配置后重启，资料和规则每次生成时读取。
 
 1. 编辑 data/profiles/default.md，删除模板首行，填写脱敏简历、自我介绍和真实项目经历。可新增其他 UTF-8 Markdown 文件，每份都是独立完整资料。表达偏好写入 data/rules.md。
 2. 在 Tampermonkey 新建脚本，完整粘贴 [job-buddy.user.js](userscript/job-buddy.user.js) 并保存。打开或刷新 https://www.zhipin.com/ 的岗位页面。
@@ -79,11 +69,13 @@ key_env = "DEEPSEEK_API_KEY"
 json_mode = true
 ```
 
-在同一个 PowerShell 窗口设置进程环境变量并启动，输入时不会显示密钥。关闭窗口后需要重新设置。
+在 Bash 中输入密钥后启动服务。输入时隐藏密钥，变量仅传给本次启动的进程。
 
-```powershell
-$env:DEEPSEEK_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'DeepSeek API Key' -AsSecureString)).Password
-.\start.bat
+```bash
+read -rsp 'DeepSeek API Key: ' api_key
+echo
+DEEPSEEK_API_KEY="$api_key" ./start.sh
+unset api_key
 ```
 
 其他服务同时修改 base_url、model 和 key_env。地址填到版本前缀为止，例如 https://api.openai.com/v1，服务会追加 /chat/completions。key_env 填专用环境变量名称，切换服务时务必检查地址与密钥归属。仅使用可信 HTTPS 地址，回环地址允许 HTTP。不支持 response_format 的服务设 json_mode = false，仍需模型返回合法 JSON。不会自动重试或切换引擎。WorkBuddy 适配尚未实现。
@@ -93,4 +85,4 @@ $env:DEEPSEEK_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Deep
 - 资料、偏好和岗位文本会发送给所选模型服务。不要放入联系方式、客户秘密或凭证。只读沙箱无法保证隔离所有本机信息。请仅在可信电脑上运行。
 - data/history.db 明文保存岗位标识、标题、简历名称、引擎、时间和生成结果，可能包含个人信息。停止服务后可删除该文件清空历史与缓存。data/ 整体被 Git 忽略。
 - 服务仅支持单进程。超时范围 1 至 300 秒，最多同时保留 10 个未完成任务，串行生成。历史接口 GET /api/v1/history?job_id=... 返回最近 20 条。
-- 尚未实机验证网页选择器、Windows CLI、模型响应、套餐扣费或取消行为。
+- 尚未实机验证网页选择器、Codex CLI、模型响应、套餐扣费或取消行为。

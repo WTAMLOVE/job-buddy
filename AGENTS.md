@@ -4,13 +4,13 @@ JobBuddy 是个人使用的 BOSS 直聘招呼语助手。用户在油猴面板�
 
 ## 环境
 
-- Python 由 uv 管理，使用 Python 3.11 以上版本和仓库根目录的 .venv。
+- 开发环境为 Fedora Linux。Python 由 uv 管理，仓库根目录的 `.python-version` 指定 3.12，统一使用 `.venv/bin/python`。
 - Node.js 由 fnm 管理，使用 Node.js 22.12 以上版本和 pnpm 11。提交依赖变更时同步更新 frontend/pnpm-lock.yaml。
 - Go 由 gvm 管理。需要排查默认环境时查看 ~/.bashrc 和 ~/.bashrc.d/，避免输出凭证。
 
 ## 项目约定
 
-- server/main.py 是直接启动入口。server/app/main.py 组装 FastAPI 应用。路由放在 api/v1，校验模型放在 schemas，业务逻辑放在 services，配置和数据库放在 core。
+- ./start.sh 在前台启动 server/main.py。server/app/main.py 组装 FastAPI 应用。路由放在 api/v1，校验模型放在 schemas，业务逻辑放在 services，配置和数据库放在 core。
 - frontend 使用 Vue 3 和 Vite。前端使用相对路径 /api/v1，开发时由 Vite 代理，构建后由 FastAPI 托管 frontend/dist。
 - userscript/job-buddy.user.js 直接访问 127.0.0.1:18765。调整接口时检查 Vue 页面和油猴脚本两个调用方。
 - 个人版无需鉴权，服务默认仅监听回环地址。后端采用单进程，任务队列和去重状态保存在进程内。
@@ -21,8 +21,8 @@ JobBuddy 是个人使用的 BOSS 直聘招呼语助手。用户在油猴面板�
 首次准备环境时在仓库根目录执行
 
 ```bash
-uv venv --python 3.12
-uv pip install -r server/requirements.txt
+uv venv
+uv pip install --python .venv/bin/python -r server/requirements.txt
 pnpm --dir frontend install --frozen-lockfile
 ```
 

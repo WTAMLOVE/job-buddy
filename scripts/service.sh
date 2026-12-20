@@ -27,7 +27,7 @@ configure() {
     log="$run/$name.log"
     if [[ $name == backend ]]; then
         url=http://127.0.0.1:18765/api/v1/health
-        command_line=("$root/.venv/bin/python" "$root/server/main.py")
+        command_line=("$root/start.sh")
     else
         url=http://127.0.0.1:5173/
         command_line=(node "$root/frontend/node_modules/vite/bin/vite.js" "$root/frontend" --port 5173 --strictPort)
