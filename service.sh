@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$root"
 target=${1:-}
 action=${2:-}
 usage() {
     echo "用法: $0 {frontend|backend|all} {start|stop|restart|status|logs}" >&2
+    echo "      $0 {frontend|backend} run" >&2
     exit 2
 }
 [[ $# == 2 ]] || usage
@@ -27,7 +28,11 @@ configure() {
     log="$run/$name.log"
     if [[ $name == backend ]]; then
         url=http://127.0.0.1:18765/api/v1/health
-        command_line=("$root/start.sh")
+        python="$root/.venv/bin/python"
+        if [[ ! -x $python ]]; then
+            python="$root/server/.venv/bin/python"
+        fi
+        command_line=("$python" "$root/server/main.py")
     else
         url=http://127.0.0.1:5173/
         command_line=(node "$root/frontend/node_modules/vite/bin/vite.js" "$root/frontend" --port 5173 --strictPort)
@@ -89,6 +94,32 @@ start_service() {
     stop_service
     return 1
 }
+
+if [[ $action == run || $action == start || $action == restart ]]; then
+    if [[ $action == run && $target == all ]]; then usage; fi
+    for service in "${services[@]}"; do
+        configure "$service"
+        if [[ $service == backend && ! -x $python ]]; then
+            echo "请先运行 uv sync --project server --locked" >&2
+            exit 1
+        fi
+        if [[ $service == frontend ]]; then
+            command -v node >/dev/null || { echo "请先使用 fnm 加载 Node.js" >&2; exit 1; }
+            if [[ ! -f ${command_line[1]} ]]; then
+                echo "请先运行 pnpm --dir frontend install --frozen-lockfile" >&2
+                exit 1
+            fi
+        fi
+    done
+fi
+
+if [[ $action == run ]]; then
+    if running || probe "$url"; then
+        echo "$name 已在运行或端口被占用" >&2
+        exit 1
+    fi
+    exec "${command_line[@]}" 9>&-
+fi
 
 if [[ $action == stop || $action == restart ]]; then
     for ((idx=${#services[@]}-1; idx>=0; idx--)); do
