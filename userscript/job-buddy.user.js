@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JobBuddy · BOSS 招呼助手
 // @namespace    local.jobbuddy
-// @version      0.1.0
+// @version      0.2.0
 // @match        https://www.zhipin.com/*
 // @noframes
 // @connect      127.0.0.1
@@ -74,7 +74,7 @@
       if (!token) return fail('请在油猴菜单中选择「配对本地服务」');
       GM_xmlhttpRequest({
         url: base + path, method, timeout: 10000, anonymous:true, redirect:'error',
-        headers: {'Content-Type':'application/json', Authorization:'Bearer ' + token},
+        headers: {'Content-Type':'application/json'},
         data: body ? JSON.stringify(body) : undefined,
         onerror: () => fail('无法连接本地服务，请启动 JobBuddy'),
         ontimeout: () => fail('本地请求超时'),
@@ -163,12 +163,8 @@
         '描述已截断，请核对' : '核对岗位后生成，资料将发送给所选引擎');
     } catch (err) { if (connection === attempt) message(err.message); }
   }
-  GM_registerMenuCommand('配对本地服务', () => {
-    const value = prompt('粘贴 data/pairing.txt 中的配对令牌');
-    if (value?.trim()) {
-      GM_setValue('pair', value.trim());
-      openPanel();
-    }
+  GM_registerMenuCommand('管理简历', () => {
+    window.open('http://127.0.0.1:18765/', '_blank', 'noopener');
   });
   function count() { $('count').textContent = Array.from($('text').value).length + ' 字'; }
   function show(key) {
