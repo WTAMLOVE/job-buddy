@@ -52,6 +52,7 @@ h1 { font-size: 16px; margin: 0; }
 small { color: #738291; font-size: 13px; font-weight: 400; }
 h1 small { margin-left: 4px; }
 .new { color: var(--accent); gap: 4px; padding-inline: 8px; }
+.profile-actions { margin-top: 8px; justify-content: flex-start; gap: 8px; }
 nav { margin-top: 16px; }
 nav button { width: 100%; margin: 5px 0; padding: 12px; gap: 10px; color: #536270; }
 nav span { overflow: hidden; text-overflow: ellipsis; }

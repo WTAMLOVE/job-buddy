@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import MarkdownIt from 'markdown-it'
-import { BriefcaseBusiness, Check, Eye, FileText, PencilLine, Plus, Save, Trash2 } from 'lucide-vue-next'
+import { BriefcaseBusiness, Check, Eye, FileText, PencilLine, Plus, Save, Trash2, Upload } from 'lucide-vue-next'
 import { profiles } from './profiles'
 
 const markdown = new MarkdownIt({ breaks: true }).disable('image')
@@ -12,6 +12,7 @@ const content = ref('')
 const preview = ref(false)
 const busy = ref(false)
 const error = ref('')
+const fileInput = ref(null)
 const dirty = computed(() => name.value !== (current.value?.name ?? '') ||
   content.value !== (current.value?.content ?? ''))
 const canSave = computed(() => dirty.value && name.value.trim() && content.value.trim() && !busy.value)
@@ -45,6 +46,34 @@ async function load(selected) {
 function select(selected) {
   if (dirty.value && !confirm('放弃当前未保存的修改？')) return
   run(() => load(selected))
+}
+
+function upload(event) {
+  const file = event.target.files[0]
+  event.target.value = ''
+  if (!file) return
+  run(async () => {
+    if (!/\.(md|markdown)$/i.test(file.name)) {
+      throw new Error('请选择 .md 或 .markdown 格式的文件')
+    }
+    if (file.size > 240003) {
+      throw new Error('简历正文最多支持 60000 字，请精简后上传')
+    }
+    let text
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+    } catch {
+      throw new Error('无法读取 Markdown 文件，请确认文件使用 UTF-8 编码')
+    }
+    if (!text.trim()) throw new Error('简历文件为空，请选择其他文件')
+    if (Array.from(text).length > 60000) {
+      throw new Error('简历正文最多支持 60000 字，请精简后上传')
+    }
+    if (dirty.value && !confirm('放弃当前未保存的修改？')) return
+    setProfile(null)
+    name.value = file.name.replace(/\.(md|markdown)$/i, '')
+    content.value = text
+  })
 }
 
 function save() {
@@ -101,9 +130,11 @@ onUnmounted(() => {
   </header>
   <main>
     <aside>
-      <div class="row">
-        <h1>我的简历 <small>{{ names.length }}</small></h1>
+      <h1>我的简历 <small>{{ names.length }}</small></h1>
+      <div class="row profile-actions">
         <button :disabled="busy" class="new" @click="select(null)"><Plus />新建</button>
+        <button :disabled="busy" class="new" @click="fileInput.click()"><Upload />上传简历</button>
+        <input ref="fileInput" type="file" accept=".md,.markdown,text/markdown" hidden @change="upload">
       </div>
       <nav>
         <button v-for="item in names" :key="item" :disabled="busy"
