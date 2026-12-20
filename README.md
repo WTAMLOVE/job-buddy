@@ -20,6 +20,19 @@ pnpm --dir frontend build
 
 开发时可另开终端执行 `./service.sh frontend run`，Vite 会将 /api 代理到后端。生产构建输出到 frontend/dist，首次构建后重启 FastAPI 即可托管页面。接口文档见 [Swagger UI](http://127.0.0.1:18765/docs)。
 
+## 监听地址与端口
+
+分别编辑 `frontend/.env` 和 `server/.env`。新检出项目可从同目录的 `.env.example` 复制，缺少配置时使用以下默认值。环境变量优先于文件。
+
+| 文件 | 变量 | 默认值 |
+|---|---|---|
+| frontend/.env | FRONTEND_HOST | 127.0.0.1 |
+| frontend/.env | FRONTEND_PORT | 5173 |
+| server/.env | BACKEND_HOST | 127.0.0.1 |
+| server/.env | BACKEND_PORT | 18765 |
+
+Vite 代理和服务管理脚本自动读取这些配置。修改后执行 `./service.sh all restart`。使用 `0.0.0.0` 或 `::` 时服务监听所有对应网络接口，应用无需登录，建议仅在可信网络使用。SSH 转发时按实际端口修改命令。油猴菜单中的「设置后端地址」填写浏览器实际访问的后端地址，非默认主机需按 Tampermonkey 提示授权连接。
+
 ## Linux 开发服务管理
 
 安装上面的 Python 和前端依赖后，在仓库根目录执行以下命令。脚本使用 Bash、flock、curl 和 Linux /proc，前端直接运行 Vite，支持热更新。
@@ -33,7 +46,7 @@ pnpm --dir frontend build
 ./service.sh all stop
 ```
 
-第一个参数可选 `frontend`、`backend` 或 `all`，均支持上述五种操作。开发页面位于 http://127.0.0.1:5173/，后端位于 http://127.0.0.1:18765/。`all start` 和 `all status` 还会通过 Vite 代理检查后端健康接口。服务未运行或检查失败时，`status` 返回非零退出码。
+第一个参数可选 `frontend`、`backend` 或 `all`，均支持上述五种操作。默认开发页面位于 http://127.0.0.1:5173/，后端位于 http://127.0.0.1:18765/。`all start` 和 `all status` 还会通过 Vite 代理检查后端健康接口。服务未运行或检查失败时，`status` 返回非零退出码。
 
 `./service.sh backend run` 和 `./service.sh frontend run` 分别在前台运行，按 Ctrl+C 停止。后端优先使用根目录的 .venv，其次使用 server/.venv。
 
@@ -41,7 +54,7 @@ pnpm --dir frontend build
 
 ## 配置简历与油猴脚本
 
-`./service.sh backend run` 在前台启动 FastAPI，监听 127.0.0.1:18765，按 Ctrl+C 停止。首次启动自动复制 examples 中的模板到 data，已有同名文件不会被覆盖。修改配置后重启，资料和规则每次生成时读取。
+`./service.sh backend run` 在前台启动 FastAPI，默认监听 127.0.0.1:18765，按 Ctrl+C 停止。首次启动自动复制 examples 中的模板到 data，已有同名文件不会被覆盖。修改配置后重启，资料和规则每次生成时读取。
 
 1. 编辑 data/profiles/default.md，删除模板首行，填写脱敏简历、自我介绍和真实项目经历。可新增其他 UTF-8 Markdown 文件，每份都是独立完整资料。表达偏好写入 data/rules.md。
 2. 在 Tampermonkey 新建脚本，完整粘贴 [job-buddy.user.js](userscript/job-buddy.user.js) 并保存。打开或刷新 https://www.zhipin.com/ 的岗位页面。

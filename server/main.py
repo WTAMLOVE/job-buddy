@@ -1,6 +1,8 @@
 import uvicorn
 
 from app.main import app
+from app.core.listen import listen_settings
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=18765, access_log=False)
+    host, port = listen_settings("server")
+    uvicorn.run(app, host=host, port=port, access_log=False)

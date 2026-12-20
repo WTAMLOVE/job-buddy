@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         JobBuddy · BOSS 招呼助手
 // @namespace    local.jobbuddy
-// @version      0.2.0
+// @version      0.3.0
 // @match        https://www.zhipin.com/*
 // @noframes
 // @connect      127.0.0.1
+// @connect      localhost
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -13,7 +14,8 @@
 // ==/UserScript==
 (() => {
   'use strict';
-  const base = 'http://127.0.0.1:18765/api/v1';
+  const serverUrl = GM_getValue('serverUrl', 'http://127.0.0.1:18765');
+  const base = serverUrl + '/api/v1';
   const host = document.createElement('div');
   document.body.append(host);
   const root = host.attachShadow({mode:'closed'});
@@ -163,8 +165,21 @@
         '描述已截断，请核对' : '核对岗位后生成，资料将发送给所选引擎');
     } catch (err) { if (connection === attempt) message(err.message); }
   }
+  GM_registerMenuCommand('设置后端地址', () => {
+    const input = prompt('输入 JobBuddy 后端地址（例如 http://127.0.0.1:18765）', serverUrl);
+    if (input === null) return;
+    try {
+      const url = new URL(input.trim());
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+          url.pathname !== '/' || url.search || url.hash) throw new Error();
+      GM_setValue('serverUrl', url.origin);
+      location.reload();
+    } catch {
+      alert('请输入有效的 HTTP 或 HTTPS 服务地址，不带路径。');
+    }
+  });
   GM_registerMenuCommand('管理简历', () => {
-    window.open('http://127.0.0.1:18765/', '_blank', 'noopener');
+    window.open(serverUrl + '/', '_blank', 'noopener');
   });
   function count() { $('count').textContent = Array.from($('text').value).length + ' 字'; }
   function show(key) {

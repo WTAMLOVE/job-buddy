@@ -7,6 +7,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .api.v1 import generation, profiles
 from .core.config import ROOT, load_config
 from .core.database import open_database
+from .core.listen import listen_settings
 from .services.generation import GenerationService
 
 
@@ -24,7 +25,13 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="JobBuddy", lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"])
+host, _ = listen_settings("server")
+allowed_hosts = ["127.0.0.1", "localhost", "[::1]"]
+if host in {"0.0.0.0", "::"}:
+    allowed_hosts = ["*"]
+elif host not in allowed_hosts:
+    allowed_hosts.append(host)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 app.include_router(generation.router, prefix="/api/v1")
 app.include_router(profiles.router, prefix="/api/v1")
 

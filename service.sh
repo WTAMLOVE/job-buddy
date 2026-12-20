@@ -22,20 +22,31 @@ mkdir -p "$run"
 exec 9>"$run/service.lock"
 flock 9
 
+python="$root/.venv/bin/python"
+if [[ ! -x $python ]]; then
+    python="$root/server/.venv/bin/python"
+fi
+
+# 停止与查看日志仍可在配置文件损坏时使用。
+if [[ $action == start || $action == restart || $action == run || $action == status ]]; then
+    if [[ ! -x $python ]]; then
+        echo "请先运行 uv sync --project server --locked" >&2
+        exit 1
+    fi
+    backend_url=$(PYTHONPATH="$root/server" "$python" -c 'from app.core.listen import service_url; print(service_url("server"))')
+    frontend_url=$(PYTHONPATH="$root/server" "$python" -c 'from app.core.listen import service_url; print(service_url("frontend"))')
+fi
+
 configure() {
     name=$1
     pidfile="$run/$name.pid"
     log="$run/$name.log"
     if [[ $name == backend ]]; then
-        url=http://127.0.0.1:18765/api/v1/health
-        python="$root/.venv/bin/python"
-        if [[ ! -x $python ]]; then
-            python="$root/server/.venv/bin/python"
-        fi
+        url="${backend_url:-}/api/v1/health"
         command_line=("$python" "$root/server/main.py")
     else
-        url=http://127.0.0.1:5173/
-        command_line=(node "$root/frontend/node_modules/vite/bin/vite.js" "$root/frontend" --port 5173 --strictPort)
+        url="${frontend_url:-}/"
+        command_line=(node "$root/frontend/node_modules/vite/bin/vite.js" "$root/frontend")
     fi
 }
 
@@ -150,7 +161,7 @@ for service in "${services[@]}"; do
     esac
 done
 if [[ $target == all && $action != logs && $result == 0 ]]; then
-    if ! probe http://127.0.0.1:5173/api/v1/health; then
+    if ! probe "$frontend_url/api/v1/health"; then
         echo "前端代理连接后端失败" >&2
         exit 1
     fi
