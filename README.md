@@ -2,6 +2,24 @@
 
 在 BOSS 直聘网页版核对岗位、选择简历、生成三版招呼语，编辑后复制。工具不会自动发送。设计和后续范围见 [PLAN.md](PLAN.md)。
 
+## 启动服务与简历管理页
+
+在项目根目录使用 Python 3.11+、Node.js 22.12+ 和 pnpm 11。Linux 下执行
+
+```bash
+uv venv --python 3.12
+uv pip install -r server/requirements.txt
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
+.venv/bin/python server/main.py
+```
+
+打开 [简历管理](http://127.0.0.1:18765/) 新建、重命名、编辑、预览或删除 Markdown 简历。Ctrl+S 或 ⌘S 保存。页面与油猴共用 data/profiles，保存后重新打开油猴面板即可刷新列表。删除文件后历史记录仍保留。
+
+个人版无需登录或配对。服务运行在远端时，在浏览器所在电脑执行 `ssh -N -L 18765:127.0.0.1:18765 用户名@服务器地址` 并保持连接。浏览器和油猴都访问本机回环地址。
+
+开发时可另开终端执行 `pnpm --dir frontend dev`，Vite 会将 /api 代理到后端。生产构建输出到 frontend/dist，首次构建后重启 FastAPI 即可托管页面。接口文档见 [Swagger UI](http://127.0.0.1:18765/docs)。
+
 ## Windows 使用准备
 
 需要 Python 3.11 以上、Tampermonkey 和一个可用引擎。在本项目根目录打开 PowerShell。
@@ -9,6 +27,8 @@
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r server\requirements.txt
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
 .\start.bat
 ```
 
@@ -16,7 +36,7 @@ python -m venv .venv
 
 1. 编辑 data/profiles/default.md，删除模板首行，填写脱敏简历、自我介绍和真实项目经历。可新增其他 UTF-8 Markdown 文件，每份都是独立完整资料。表达偏好写入 data/rules.md。
 2. 在 Tampermonkey 新建脚本，完整粘贴 [job-buddy.user.js](userscript/job-buddy.user.js) 并保存。打开或刷新 https://www.zhipin.com/ 的岗位页面。
-3. 打开油猴菜单，选择「配对本地服务」，粘贴 data/pairing.txt 内的随机令牌。只在该菜单中输入配对令牌，不要输入模型 API Key。
+3. 旧版脚本请重新安装。打开油猴菜单，选择「管理简历」可直接进入管理页。
 4. 点击「AI 打招呼」或 Alt+G 打开面板。核对职位、公司、描述和简历，缺少内容时手动粘贴。点击「生成三版」，确认事实后复制。页面解析依赖网站结构，切换岗位后如果没有刷新，请点「重读岗位」。
 5. 切岗会停止展示上一岗位的任务，后台可能继续生成并缓存。再次提交相同内容可取回结果。重新生成会绕过已有缓存。多个页面提交相同任务会共享执行，取消会影响共享者，已发出的请求仍可能计费。
 
@@ -54,6 +74,6 @@ $env:DEEPSEEK_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Deep
 ## 数据与限制
 
 - 资料、偏好和岗位文本会发送给所选模型服务。不要放入联系方式、客户秘密或凭证。只读沙箱无法保证隔离所有本机信息。请仅在可信电脑上运行。
-- data/history.db 明文保存岗位标识、标题、简历名称、引擎、时间和生成结果，可能包含个人信息。停止服务后可删除该文件清空历史与缓存。删除 data/pairing.txt 后重启可重新生成令牌，需重新配对。data/ 整体被 Git 忽略。
-- 服务仅支持单进程。超时范围 1 至 300 秒，最多同时保留 10 个未完成任务，串行生成。历史接口 GET /api/v1/history?job_id=... 返回最近 20 条，须带 Authorization Bearer 配对令牌。暂未提供管理页面。
-- 本版仅做静态审查，未实机验证网页选择器、Windows CLI、模型响应、套餐扣费或取消行为。
+- data/history.db 明文保存岗位标识、标题、简历名称、引擎、时间和生成结果，可能包含个人信息。停止服务后可删除该文件清空历史与缓存。data/ 整体被 Git 忽略。
+- 服务仅支持单进程。超时范围 1 至 300 秒，最多同时保留 10 个未完成任务，串行生成。历史接口 GET /api/v1/history?job_id=... 返回最近 20 条。
+- 尚未实机验证网页选择器、Windows CLI、模型响应、套餐扣费或取消行为。
