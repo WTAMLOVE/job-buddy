@@ -13,7 +13,7 @@ JobBuddy 是个人使用的 BOSS 直聘招呼语助手。用户在油猴面板�
 - ./service.sh backend run 在前台启动 server/main.py。server/app/main.py 组装 FastAPI 应用。路由放在 api/v1，校验模型放在 schemas，业务逻辑放在 services，配置和数据库放在 core。
 - frontend 使用 Vue 3 和 Vite。前端使用相对路径 /api/v1，开发时由 Vite 代理，构建后由 FastAPI 托管 frontend/dist。
 - userscript/job-buddy.user.js 默认直接访问 127.0.0.1:18765，可通过油猴菜单修改。调整接口时检查 Vue 页面和油猴脚本两个调用方。
-- 个人版无需鉴权，服务默认仅监听回环地址。前后端监听配置分别使用 frontend/.env 和 server/.env，修改后重启服务。后端采用单进程，任务队列和去重状态保存在进程内。
+- 个人版无需鉴权，服务默认监听 0.0.0.0，通过可信网络访问。前后端监听配置分别使用 frontend/.env 和 server/.env，修改后重启服务。后端采用单进程，任务队列和去重状态保存在进程内。
 - data/profiles 下的 Markdown 简历由管理页和生成服务共享。保留已有资料、配置和历史记录。示例放在 examples，避免将个人资料、密钥、日志或运行文件提交到 Git。
 
 ## 开发与验证
