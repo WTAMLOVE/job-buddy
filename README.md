@@ -20,6 +20,23 @@ pnpm --dir frontend build
 
 开发时可另开终端执行 `pnpm --dir frontend dev`，Vite 会将 /api 代理到后端。生产构建输出到 frontend/dist，首次构建后重启 FastAPI 即可托管页面。接口文档见 [Swagger UI](http://127.0.0.1:18765/docs)。
 
+## Linux 开发服务管理
+
+安装上面的 Python 和前端依赖后，在仓库根目录执行以下命令。脚本使用 Bash、flock、curl 和 Linux /proc，前端直接运行 Vite，支持热更新。
+
+```bash
+./scripts/service.sh all start
+./scripts/service.sh all status
+./scripts/service.sh all logs
+./scripts/service.sh frontend restart
+./scripts/service.sh backend restart
+./scripts/service.sh all stop
+```
+
+第一个参数可选 `frontend`、`backend` 或 `all`，均支持上述五种操作。开发页面位于 http://127.0.0.1:5173/，后端位于 http://127.0.0.1:18765/。`all start` 和 `all status` 还会通过 Vite 代理检查后端健康接口。服务未运行或检查失败时，`status` 返回非零退出码。
+
+脚本在后台启动服务，进程信息和日志保存在 `.run/`，`logs` 显示最近 60 行。脚本只管理自己启动的进程。若已用上面的命令手动启动后端，可单独执行 `./scripts/service.sh frontend start`。远端开发时可在 SSH 命令中追加 `-L 5173:127.0.0.1:5173` 转发开发页面。
+
 ## Windows 使用准备
 
 需要 Python 3.11 以上、Tampermonkey 和一个可用引擎。在本项目根目录打开 PowerShell。
