@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JobBuddy · BOSS 招呼助手
 // @namespace    local.jobbuddy
-// @version      0.4.0
+// @version      0.5.0
 // @match        https://www.zhipin.com/*
 // @noframes
 // @connect      127.0.0.1
@@ -53,8 +53,10 @@
         <input id="company" placeholder="公司名称（选填）" maxlength="200">
         <textarea id="jd" rows="5" maxlength="16000" placeholder="核对或粘贴职位描述"></textarea>
       </details>
-      <nav>简历 <select id="profile"></select><button id="refresh">刷新简历</button><button id="go" class="main">生成三版</button>
-        <button id="cancel" hidden>取消任务</button></nav>
+      <nav>简历 <select id="profile"></select><button id="refresh">刷新配置</button></nav>
+      <nav>模型 <select id="model" aria-label="AI 模型"></select></nav>
+      <nav id="effortRow" hidden>思考级别 <select id="effort" aria-label="思考级别"></select></nav>
+      <nav><button id="go" class="main">生成三版</button><button id="cancel" hidden>取消任务</button></nav>
       <p id="status" role="status"></p>
       <div id="result" hidden>
         <nav id="tabs"><button data-key="recommended">推荐</button><button data-key="short">简短</button>
@@ -71,6 +73,7 @@
   const message = value => { $('status').textContent = value; };
   let epoch = 0, signature = '', active = '', drafts = {}, variant;
   let ready = false, busy = false;
+  let models = [], defaults = {}, loading = false;
 
   function api(path, method = 'GET', body) {
     return new Promise((resolve, reject) => {
@@ -118,10 +121,12 @@
   function lock(value) {
     busy = value;
     $('go').disabled = !ready || busy;
-    $('refresh').disabled = busy;
+    $('refresh').disabled = busy || loading;
     $('cancel').hidden = !active;
     for (const field of ['title','company','jd']) $(field).disabled = busy;
-    $('profile').disabled = busy || !ready;
+    $('profile').disabled = busy || loading || !$('profile').value;
+    $('model').disabled = busy || loading || !models.length;
+    $('effort').disabled = busy || loading;
   }
   function clearResult() {
     $('result').hidden = true;
@@ -149,41 +154,88 @@
     return true;
   }
   let connection = 0;
-  async function refreshProfiles() {
-    if (busy) return;
+  function selectedModel() {
+    return models.find(model => model.id === $('model').value);
+  }
+
+  function syncSelection() {
+    const model = selectedModel();
+    ready = !loading && !!$('profile').value && !!model;
+    $('engine').textContent = model
+      ? [model.provider_name, model.name, model.kind === 'codex' ? 'CLI 登录' : 'API 单独计费'].join(' · ') : '';
+    lock(busy);
+  }
+
+  function updateEfforts(preferred) {
+    const model = selectedModel();
+    const efforts = model?.efforts || [];
+    $('effortRow').hidden = !efforts.length;
+    $('effort').replaceChildren(new Option('模型默认', ''), ...efforts.map(level => new Option(level, level)));
+    const level = preferred === undefined
+      ? (model?.id === defaults.model_id ? defaults.reasoning_effort : model?.default_effort)
+      : preferred;
+    if (efforts.includes(level)) $('effort').value = level;
+    syncSelection();
+  }
+
+  async function refreshConfig(useDefault = false) {
+    if (busy || loading) return;
     const attempt = ++connection;
     const last = $('profile').value || GM_getValue('profile','');
+    const oldModel = $('model').value;
+    const oldEffort = $('effort').value;
+    loading = true;
     ready = false;
     lock(false);
     $('profile').replaceChildren(new Option('正在加载…', ''));
-    message('正在连接服务并读取简历…');
-    $('engine').textContent = '';
+    $('model').replaceChildren(new Option('正在加载…', ''));
+    message('正在读取简历和模型配置…');
     try {
-      const [info, profiles] = await Promise.all([api('/health'), api('/profiles')]);
+      const [profiles, available, settings] = await Promise.all([
+        api('/profiles'), api('/models?enabled_only=true'), api('/settings')
+      ]);
       if (connection !== attempt) return;
-      if (!Array.isArray(profiles) || profiles.some(name => typeof name !== 'string')) {
-        throw new Error('简历列表格式异常，请检查后端版本');
+      if (!Array.isArray(profiles) || profiles.some(name => typeof name !== 'string') || !Array.isArray(available)) {
+        throw new Error('配置格式异常，请检查后端版本');
       }
-      $('engine').textContent = [info.provider, info.model, info.provider === 'openai' ? 'API 单独计费' : 'CLI 登录'].filter(Boolean).join(' · ');
+      models = available;
+      defaults = settings;
       $('profile').replaceChildren(...profiles.map(name => new Option(name,name)));
       if (profiles.includes(last)) $('profile').value = last;
-      if (last && $('profile').value !== last) clearResult();
-      ready = profiles.length > 0;
-      if (!ready) $('profile').append(new Option('暂无简历', ''));
-      lock(false);
-      message(!ready ? '请添加 Markdown 简历' : read().description.length > 16000 ?
-        '描述已截断，请核对' : '核对岗位后生成，资料将发送给所选引擎');
+      if (!profiles.length) $('profile').append(new Option('暂无简历', ''));
+      $('model').replaceChildren(new Option(models.length ? '请选择模型' : '暂无可用模型', ''));
+      const groups = new Map();
+      for (const model of models) {
+        if (!groups.has(model.provider_id)) {
+          const group = document.createElement('optgroup');
+          group.label = model.provider_name;
+          groups.set(model.provider_id, group);
+          $('model').append(group);
+        }
+        groups.get(model.provider_id).append(new Option(model.name, model.id));
+      }
+      const target = useDefault || !oldModel ? defaults.model_id : oldModel;
+      if (models.some(model => model.id === target)) $('model').value = target;
+      loading = false;
+      updateEfforts(!useDefault && oldModel && target === oldModel ? oldEffort : undefined);
+      if ((last && $('profile').value !== last) || (oldModel && $('model').value !== oldModel) ||
+          (oldModel && $('effort').value !== oldEffort)) clearResult();
+      message(!profiles.length ? '请添加 Markdown 简历' : !models.length ? '请在管理页面配置并启用模型' :
+        !selectedModel() ? '请选择可用模型' : '核对岗位后生成，资料将发送给所选引擎');
     } catch (err) {
       if (connection !== attempt) return;
+      loading = false;
+      models = [];
       $('profile').replaceChildren(new Option('加载失败', ''));
-      lock(false);
+      $('model').replaceChildren(new Option('加载失败', ''));
+      updateEfforts();
       message(err.message);
     }
   }
   function openPanel() {
     panel.hidden = false;
     changed();
-    refreshProfiles();
+    refreshConfig(true);
   }
   function configureServer() {
     const input = prompt('输入 JobBuddy 后端地址（例如 http://127.0.0.1:18765）', serverUrl);
@@ -215,6 +267,7 @@
     if (busy || !ready || changed()) return;
     const title = $('title').value.trim(), company = $('company').value.trim();
     const description = $('jd').value.trim(), profile = $('profile').value;
+    const model_id = $('model').value, reasoning_effort = $('effort').value || null;
     if (!title || description.length < 10) return message('请填写岗位名称及至少 10 字的描述');
     const job_id = read().id || (company + '|' + title);
     const current = ++epoch;
@@ -223,7 +276,7 @@
     lock(true);
     message('正在提交…');
     try {
-      let state = await api('/generations','POST',{job_id,title,company,description,profile,force_refresh:force});
+      let state = await api('/generations','POST',{job_id,title,company,description,profile,model_id,reasoning_effort,force_refresh:force});
       while (current === epoch && !changed()) {
         if (state.job_id !== job_id) throw new Error('岗位不匹配，已忽略结果');
         if (state.status === 'completed') {
@@ -257,6 +310,7 @@
   for (const field of ['title','company','jd']) $(field).oninput = clearResult;
   $('profile').onchange = () => {
     GM_setValue('profile', $('profile').value);
+    syncSelection();
     clearResult();
   };
   for (const button of $('tabs').children) button.onclick = () => show(button.dataset.key);
@@ -268,8 +322,10 @@
   };
   $('go').onclick = () => generate(false);
   $('redo').onclick = () => generate(true);
-  $('reload').onclick = () => { loadJob(read()); refreshProfiles(); };
-  $('refresh').onclick = refreshProfiles;
+  $('reload').onclick = () => { loadJob(read()); refreshConfig(); };
+  $('refresh').onclick = () => refreshConfig();
+  $('model').onchange = () => { updateEfforts(); clearResult(); };
+  $('effort').onchange = clearResult;
   $('settings').onclick = configureServer;
   $('close').onclick = () => { panel.hidden = true; };
   function toggle() {

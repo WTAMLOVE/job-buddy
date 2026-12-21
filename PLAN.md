@@ -20,3 +20,7 @@ Fedora Linux 单用户。frontend/ 存放 Vue 3 简历管理页。userscript/ �
 - server/main.py 保留直接启动入口，server/app/main.py 组装 FastAPI 应用、生命周期和静态页面。
 - app/core 管理配置、模板初始化与 SQLite，app/api/v1 定义版本化路由，app/schemas 定义请求校验，app/services 处理简历文件、生成任务和引擎调用。
 - frontend 使用 Vue 3 和 Vite。前后端可以独立部署，前端使用相对 API 路径，通过独立的 BACKEND_URL 配置指定代理目标。生产前端可由 Nginx 托管，也可与 FastAPI 同机部署。简历名称对应文件名，保存和删除时核对内容版本，避免覆盖其他窗口的修改。
+
+## 多服务商模型管理
+
+实现方案详见 [AI 模型管理开发方案](docs/ai-model-management.md)。

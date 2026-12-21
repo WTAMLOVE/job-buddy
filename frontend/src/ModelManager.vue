@@ -134,13 +134,13 @@ onMounted(() => run(load, false))
       <h2>默认模型</h2>
       <form class="default-form" @submit.prevent="saveDefaults">
         <label>模型
-          <select v-model="settings.model_id" :disabled="busy" @change="settings.reasoning_effort = defaultModel?.default_effort ?? null">
+          <select v-model="settings.model_id" aria-label="默认模型" :disabled="busy" @change="settings.reasoning_effort = defaultModel?.default_effort ?? null">
             <option :value="null">未设置</option>
             <option v-for="m in defaultModels" :key="m.id" :value="m.id">{{ m.provider_name }} · {{ m.name }}</option>
           </select>
         </label>
         <label>思考级别
-          <select v-model="settings.reasoning_effort" :disabled="busy || !defaultModel?.efforts.length">
+          <select v-model="settings.reasoning_effort" aria-label="默认思考级别" :disabled="busy || !defaultModel?.efforts.length">
             <option :value="null">模型默认</option>
             <option v-for="level in defaultModel?.efforts" :key="level" :value="level">{{ level }}</option>
           </select>

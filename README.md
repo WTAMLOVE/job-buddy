@@ -87,32 +87,28 @@ nginx -g 'daemon off;'
 1. 编辑 data/profiles/default.md，删除模板首行，填写脱敏简历、自我介绍和真实项目经历。可新增其他 UTF-8 Markdown 文件，每份都是独立完整资料。表达偏好写入 data/rules.md。
 2. 在 Tampermonkey 新建脚本，完整粘贴 [job-buddy.user.js](userscript/job-buddy.user.js) 并保存。打开或刷新 https://www.zhipin.com/ 的岗位页面。
 3. 旧版脚本请重新安装。通过油猴菜单的「设置后端地址」或面板的「服务地址」填写浏览器可访问的 JobBuddy 地址。默认 http://127.0.0.1:18765，远端服务填写服务器 IP 或前端代理地址。直接连接无需配对。打开油猴菜单，选择「管理简历」可直接进入管理页。
-4. 点击「AI 打招呼」或 Alt+G 打开面板。每次打开会读取当前简历列表，也可点击「刷新简历」。核对职位、公司、描述和简历，缺少内容时手动粘贴。点击「生成三版」，确认事实后复制。页面解析依赖网站结构，切换岗位后如果没有刷新，请点「重读岗位」。
+4. 点击「AI 打招呼」或 Alt+G 打开面板。每次打开会读取当前简历、可用模型及默认设置，也可点击「刷新配置」。核对职位、公司、描述、简历、AI 模型和思考级别，缺少内容时手动粘贴。点击「生成三版」，确认事实后复制。页面解析依赖网站结构，切换岗位后如果没有刷新，请点「重读岗位」。
 5. 切岗会停止展示上一岗位的任务，后台可能继续生成并缓存。再次提交相同内容可取回结果。重新生成会绕过已有缓存。多个页面提交相同任务会共享执行，取消会影响共享者，已发出的请求仍可能计费。
 
-## 选择引擎
+## AI 模型管理
 
-### Codex（默认）
+在管理页面打开「AI 模型管理」标签。完整设计见 [多服务商模型管理方案](docs/ai-model-management.md)。
 
-安装支持 [非交互调用](https://developers.openai.com/codex/noninteractive/) 的 Codex CLI 并通过 ChatGPT 账号登录，确保启动服务的用户可通过 PATH 找到 codex。检查 codex login status 确认登录方式。程序使用独立临时目录、只读沙箱、--ignore-user-config、--ephemeral、--output-schema 和 --skip-git-repo-check。若提示失败，检查 CLI 版本对这些参数的支持、账号权限和额度。面板展示配置，不代表账号或额度已验证。codex_model 留空使用 CLI 默认模型。
+- 服务商可以同时启用 Codex CLI、DeepSeek 和多个 OpenAI 兼容 API。支持新增、编辑、删除、测试连接和刷新模型。
+- 模型列表可手动添加、编辑、禁用或设置思考级别。点击「保存默认配置」保存全局默认模型与思考级别。
+- Codex 和 API 模型目录在后端 SQLite 持久化缓存。首次进入可点击「刷新模型」获取目录，后续只有手动刷新或测试连接才访问上游模型列表。刷新失败保留旧缓存。
+- 油猴打开面板时读取默认配置，可临时切换模型和思考级别。「刷新配置」读取后端已有缓存，不启动 Codex 或请求上游 API。
+- 首次运行会从原 data/config.toml 迁移已有引擎设置。后续通过管理页修改模型与服务商，原 timeout_seconds 仍从 TOML 文件读取。配置修改立即影响后续任务，已提交任务保留原选择。
 
-### DeepSeek 或其他兼容服务（独立计费）
+### Codex CLI
 
-编辑 data/config.toml，保留顶层字段在 [openai] 之前。以下配置也可以替换整个文件。
+安装支持 [非交互调用](https://developers.openai.com/codex/noninteractive/) 的 Codex CLI 并通过 ChatGPT 账号登录，确保启动服务的用户可通过 PATH 找到 codex。可先在管理页点击「刷新模型」，从发现的模型和思考级别中设置默认。初始「Codex 默认模型」使用 CLI 默认设置。普通生成通过 codex exec 执行，发现模型时短暂启动 app-server。模型目录不等于额度或账号授权验证，生成失败会显示错误。
 
-```toml
-provider = "openai"
-timeout_seconds = 100
-codex_model = ""
+### DeepSeek 或其他兼容 API
 
-[openai]
-base_url = "https://api.deepseek.com"
-model = "deepseek-flash"
-key_env = "DEEPSEEK_API_KEY"
-json_mode = true
-```
+在模型管理页添加或启用服务商。DeepSeek 类型使用其模型列表元数据和思考模式参数；其他兼容服务可填写模型 ID 及可用思考级别。
 
-在 Bash 中输入密钥后启动服务。输入时隐藏密钥，变量仅传给本次启动的进程。
+例如 DeepSeek 的 API Base URL 为 https://api.deepseek.com，API Key 环境变量填写 DEEPSEEK_API_KEY。密钥从后端进程环境读取，可以在 Bash 中输入后启动服务。
 
 ```bash
 read -rsp 'DeepSeek API Key: ' api_key
@@ -121,11 +117,19 @@ DEEPSEEK_API_KEY="$api_key" ./service.sh backend run
 unset api_key
 ```
 
-其他服务同时修改 base_url、model 和 key_env。地址填到版本前缀为止，例如 https://api.openai.com/v1，服务会追加 /chat/completions。key_env 填专用环境变量名称，切换服务时务必检查地址与密钥归属。仅使用可信 HTTPS 地址，回环地址允许 HTTP。不支持 response_format 的服务设 json_mode = false，仍需模型返回合法 JSON。不会自动重试或切换引擎。WorkBuddy 适配尚未实现。
+API Base URL 填到版本前缀为止，例如 https://api.openai.com/v1。仅使用可信 HTTPS 地址，回环地址允许 HTTP。兼容服务支持 GET /models 时可刷新模型；否则可手动添加。若不支持 JSON 输出参数，可关闭 JSON 输出模式，生成结果仍须符合 JSON 结构。API 使用独立计费，模型失败时会显示错误，用户可自行切换。WorkBuddy 暂未实现。
+
+### 开发测试
+
+```bash
+PYTHONPATH=server .venv/bin/python -m unittest discover -s server/tests -v
+pnpm --dir frontend build
+node --check userscript/job-buddy.user.js
+```
 
 ## 数据与限制
 
 - 资料、偏好和岗位文本会发送给所选模型服务。不要放入联系方式、客户秘密或凭证。只读沙箱无法保证隔离所有本机信息。请仅在可信电脑上运行。
-- data/history.db 明文保存岗位标识、标题、简历名称、引擎、时间和生成结果，可能包含个人信息。停止服务后可删除该文件清空历史与缓存。data/ 整体被 Git 忽略。
+- data/history.db 保存岗位标识、标题、简历名称、服务商、模型、思考级别、时间、生成结果以及模型配置和目录缓存，可能包含个人信息。删除数据库也会清除模型管理配置。data/ 整体被 Git 忽略。
 - 服务仅支持单进程。超时范围 1 至 300 秒，最多同时保留 10 个未完成任务，串行生成。历史接口 GET /api/v1/history?job_id=... 返回最近 20 条。
-- 尚未实机验证网页选择器、Codex CLI、模型响应、套餐扣费或取消行为。
+- 真实 BOSS 直聘页面、在线模型生成效果和套餐扣费仍需实际使用验证。
