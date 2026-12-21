@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Plus, RefreshCw, PencilLine, Trash2, Save, Plug } from 'lucide-vue-next'
-import { modelApi } from './models'
+import { api } from './api'
 
 const providers = ref([])
 const models = ref([])
@@ -17,7 +17,7 @@ const defaultModel = computed(() => defaultModels.value.find(m => m.id === setti
 const visibleModels = computed(() => models.value.filter(m => !filter.value || m.provider_id === filter.value))
 
 async function load() {
-  const [p, m, s] = await Promise.all([modelApi('/providers'), modelApi('/models'), modelApi('/settings')])
+  const [p, m, s] = await Promise.all([api('/providers'), api('/models'), api('/settings')])
   providers.value = p
   models.value = m
   settings.value = s
@@ -52,7 +52,7 @@ function editProvider(item) {
 function saveProvider() {
   const { id, ...body } = providerForm.value
   run(async () => {
-    await modelApi(id ? '/providers/' + id : '/providers', id ? 'PUT' : 'POST', body)
+    await api(id ? '/providers/' + id : '/providers', id ? 'PUT' : 'POST', body)
     providerForm.value = null
     notice.value = '服务商已保存'
   })
@@ -61,7 +61,7 @@ function saveProvider() {
 function removeProvider(item) {
   if (!confirm('删除服务商「' + item.name + '」及其模型配置？')) return
   run(async () => {
-    await modelApi('/providers/' + item.id, 'DELETE')
+    await api('/providers/' + item.id, 'DELETE')
     if (filter.value === item.id) filter.value = ''
     providerForm.value = null
     notice.value = '服务商已删除'
@@ -70,7 +70,7 @@ function removeProvider(item) {
 
 function queryProvider(item, action) {
   run(async () => {
-    const info = await modelApi('/providers/' + item.id + '/' + action, 'POST')
+    const info = await api('/providers/' + item.id + '/' + action, 'POST')
     notice.value = (action === 'refresh' ? '刷新成功' : '连接成功') + '，发现 ' + info.count + ' 个模型'
   })
 }
@@ -92,7 +92,7 @@ function saveModel() {
   const body = { name, enabled, efforts, default_effort: efforts.includes(default_effort) ? default_effort : null }
   if (!id) Object.assign(body, { provider_id, model })
   run(async () => {
-    await modelApi(id ? '/models/' + encodeURIComponent(id) : '/models', id ? 'PUT' : 'POST', body)
+    await api(id ? '/models/' + encodeURIComponent(id) : '/models', id ? 'PUT' : 'POST', body)
     modelForm.value = null
     notice.value = '模型已保存'
   })
@@ -101,7 +101,7 @@ function saveModel() {
 function removeModel(item) {
   if (!confirm('删除模型「' + item.name + '」？')) return
   run(async () => {
-    await modelApi('/models/' + encodeURIComponent(item.id), 'DELETE')
+    await api('/models/' + encodeURIComponent(item.id), 'DELETE')
     modelForm.value = null
     notice.value = '模型已删除'
   })
@@ -109,7 +109,7 @@ function removeModel(item) {
 
 function saveDefaults() {
   run(async () => {
-    await modelApi('/settings', 'PUT', settings.value)
+    await api('/settings', 'PUT', settings.value)
     notice.value = '默认模型已保存'
   })
 }

@@ -1,4 +1,4 @@
-export async function modelApi(path, method = 'GET', body) {
+export async function api(path, method = 'GET', body) {
   const response = await fetch('/api/v1' + path, {
     method,
     headers: { 'Content-Type': 'application/json' },

@@ -4,8 +4,10 @@ import MarkdownIt from 'markdown-it'
 import { BriefcaseBusiness, Check, Eye, FileText, PencilLine, Plus, Save, Trash2, Upload } from 'lucide-vue-next'
 import { profiles } from './profiles'
 import ModelManager from './ModelManager.vue'
+import PromptManager from './PromptManager.vue'
 
 const tab = ref('profiles')
+const promptOpened = ref(false)
 
 const markdown = new MarkdownIt({ breaks: true }).disable('image')
 const names = ref([])
@@ -132,6 +134,7 @@ onUnmounted(() => {
     <div class="app-tabs">
       <button :aria-pressed="tab === 'profiles'" @click="tab = 'profiles'">简历管理</button>
       <button :aria-pressed="tab === 'models'" @click="tab = 'models'">AI 模型管理</button>
+      <button :aria-pressed="tab === 'prompts'" @click="promptOpened = true; tab = 'prompts'">提示词管理</button>
     </div>
   </header>
   <main v-show="tab === 'profiles'">
@@ -175,4 +178,5 @@ onUnmounted(() => {
     </section>
   </main>
   <ModelManager v-if="tab === 'models'" />
+  <PromptManager v-if="promptOpened" v-show="tab === 'prompts'" :active="tab === 'prompts'" />
 </template>
