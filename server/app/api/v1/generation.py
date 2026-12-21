@@ -8,9 +8,11 @@ router = APIRouter()
 
 @router.get("/health")
 async def health(request: Request):
-    cfg = request.app.state.generation.config
-    return {"provider": cfg["provider"], "profiles": sorted(profiles()),
-            "model": cfg.get("codex_model") if cfg["provider"] == "codex" else cfg["openai"]["model"]}
+    catalog = request.app.state.models
+    mid = catalog.settings()["model_id"]
+    model = catalog.model(mid) if mid else None
+    return {"provider": catalog.provider(model["provider_id"])["kind"] if model else None,
+            "profiles": sorted(profiles()), "model": model["model"] if model else None}
 
 
 @router.post("/generations")

@@ -52,7 +52,7 @@ async def codex(config, payload):
     if not exe:
         raise GenerationError("找不到 codex，请检查 CLI 安装及 PATH")
     env = os.environ.copy()
-    for key in ("OPENAI_API_KEY", "CODEX_API_KEY", config["openai"]["key_env"]):
+    for key in ("OPENAI_API_KEY", "CODEX_API_KEY", config.get("openai", {}).get("key_env", "")):
         env.pop(key, None)
     with tempfile.TemporaryDirectory(prefix="jobbuddy-") as directory:
         schema = Path(directory, "schema.json")
@@ -61,8 +61,10 @@ async def codex(config, payload):
         args = [exe, "exec", "--skip-git-repo-check", "--ignore-user-config",
                 "--ephemeral", "--sandbox", "read-only", "--output-schema",
                 schema.name, "-o", output.name]
-        if config.get("codex_model"):
-            args.extend(["--model", config["codex_model"]])
+        if config.get("model"):
+            args.extend(["--model", config["model"]])
+        if config.get("reasoning_effort"):
+            args.extend(["-c", f'model_reasoning_effort={json.dumps(config["reasoning_effort"])}'])
         proc = await asyncio.create_subprocess_exec(
             *args, "-", cwd=directory, env=env, start_new_session=True,
             stdin=asyncio.subprocess.PIPE,
@@ -82,18 +84,31 @@ async def codex(config, payload):
         return output.read_text(encoding="utf-8-sig")
 
 
-async def compatible(config, payload):
-    settings = config["openai"]
-    base = settings["base_url"].rstrip("/")
+def api_base_url(value):
+    base = value.rstrip("/")
     url = urlsplit(base)
     local = url.scheme == "http" and url.hostname in {"127.0.0.1", "localhost", "::1"}
     if (not local and url.scheme != "https") or not url.hostname or url.username or url.query or url.fragment:
         raise GenerationError("请检查 API 地址，远程服务必须使用 HTTPS")
+    return base
+
+
+async def compatible(config, payload):
+    settings = config["openai"]
+    base = api_base_url(settings["base_url"])
     key = os.getenv(settings["key_env"])
     if not key:
         raise GenerationError("未设置 API Key 环境变量，请设置后重启服务")
     body = {"model": settings["model"], "messages": [
         {"role": "system", "content": SYSTEM}, {"role": "user", "content": payload}]}
+    effort = config.get("reasoning_effort")
+    if effort is not None:
+        if config["provider"] == "deepseek":
+            body["thinking"] = {"type": "disabled" if effort == "none" else "enabled"}
+            if effort != "none":
+                body["reasoning_effort"] = effort
+        else:
+            body["reasoning_effort"] = effort
     if settings.get("json_mode"):
         body["response_format"] = {"type": "json_object"}
     async with httpx.AsyncClient(timeout=config["timeout_seconds"], trust_env=False) as client:
@@ -107,7 +122,7 @@ async def compatible(config, payload):
         raise GenerationError("API 未返回有效的 Chat Completions 结果") from None
 
 
-PROVIDERS = {"codex": codex, "openai": compatible}
+PROVIDERS = {"codex": codex, "deepseek": compatible, "openai": compatible}
 
 
 async def generate(config, payload):
