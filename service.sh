@@ -34,11 +34,13 @@ if [[ $action == start || $action == restart || $action == run || $action == sta
             echo "请先运行 uv sync --project server --locked" >&2
             exit 1
         fi
-        backend_url=$(PYTHONPATH="$root/server" "$python" -c 'from app.core.listen import service_url; print(service_url("server"))')
+        backend_addresses=$(PYTHONPATH="$root/server" "$python" -c 'from app.core.listen import service_url; print(service_url("server", probe=False), service_url("server"))')
+        read -r backend_listen_url backend_url <<< "$backend_addresses"
     fi
     if [[ $target == frontend || $target == all ]]; then
         command -v node >/dev/null || { echo "请先使用 fnm 加载 Node.js" >&2; exit 1; }
-        frontend_url=$(node --input-type=module -e 'import { frontendUrl } from "./frontend/config.js"; console.log(frontendUrl())')
+        frontend_addresses=$(node --input-type=module -e 'import { frontendUrl } from "./frontend/config.js"; console.log(frontendUrl(false), frontendUrl())')
+        read -r frontend_listen_url frontend_url <<< "$frontend_addresses"
     fi
 fi
 
@@ -48,9 +50,11 @@ configure() {
     log="$run/$name.log"
     if [[ $name == backend ]]; then
         url="${backend_url:-}/api/v1/health"
+        listen_url="${backend_listen_url:-}"
         command_line=("$python" "$root/server/main.py")
     else
         url="${frontend_url:-}/"
+        listen_url="${frontend_listen_url:-}"
         command_line=(node "$root/frontend/node_modules/vite/bin/vite.js" "$root/frontend")
     fi
 }
@@ -87,7 +91,7 @@ stop_service() {
 
 start_service() {
     if running; then
-        echo "$name 已运行，PID $pid"
+        echo "$name 已运行，PID $pid，监听 $listen_url"
         probe "$url"
         return
     fi
@@ -101,7 +105,7 @@ start_service() {
     for ((i=0; i<100; i++)); do
         running || break
         if probe "$url" && running; then
-            echo "$name 已就绪，PID $pid，$url"
+            echo "$name 已就绪，PID $pid，监听 $listen_url"
             return
         fi
         sleep 0.2
@@ -134,6 +138,7 @@ if [[ $action == run ]]; then
         echo "$name 已在运行或端口被占用" >&2
         exit 1
     fi
+    echo "$name 前台启动，监听 $listen_url"
     exec "${command_line[@]}" 9>&-
 fi
 
@@ -152,7 +157,7 @@ for service in "${services[@]}"; do
         start|restart) start_service ;;
         status)
             if running && probe "$url"; then
-                echo "$name 正常，PID $pid，$url"
+                echo "$name 正常，PID $pid，监听 $listen_url"
             elif running; then
                 echo "$name 进程存在，HTTP 检查失败"
                 result=1

@@ -17,11 +17,11 @@ def listen_settings(service: str) -> tuple[str, int]:
     return host, port
 
 
-def service_url(service: str) -> str:
+def service_url(service: str, *, probe: bool = True) -> str:
     host, port = listen_settings(service)
-    if host == "0.0.0.0":
+    if probe and host == "0.0.0.0":
         host = "127.0.0.1"
-    elif host == "::":
+    elif probe and host == "::":
         host = "::1"
     if ":" in host:
         host = f"[{host}]"

@@ -20,7 +20,7 @@ if (!['http:', 'https:'].includes(target.protocol) ||
 export const frontend = { host, port }
 export const backendUrl = target.origin
 
-export function frontendUrl() {
-  const address = host === '0.0.0.0' ? '127.0.0.1' : host === '::' ? '::1' : host
+export function frontendUrl(probe = true) {
+  const address = probe && host === '0.0.0.0' ? '127.0.0.1' : probe && host === '::' ? '::1' : host
   return `http://${address.includes(':') ? `[${address}]` : address}:${port}`
 }
