@@ -241,8 +241,8 @@ h3 { margin: 0 0 12px; font-size: 15px; }
 .default-form { grid-template-columns: minmax(0,2fr) minmax(0,1fr) auto; align-items: end; }
 label { display: grid; gap: 5px; color: #536270; font-size: 13px; }
 input, select { min-width: 0; width: 100%; padding: 9px 10px; border: 1px solid #d6dee4; border-radius: 7px; color: #202d38; background: white; font: inherit; }
-.checkbox { display: flex; align-items: center; gap: 8px; }
-.checkbox input { width: auto; }
+.checkbox { display: inline-flex; align-items: center; justify-self: start; gap: 8px; cursor: pointer; }
+.checkbox input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }
 .config-form { margin-top: 15px; border: 1px solid var(--line); padding: 16px; border-radius: 9px; background: #f7f9fa; }
 .form-actions { display: flex; justify-content: end; gap: 8px; margin-top: 16px; }
 .provider-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 15px 0; border-bottom: 1px solid var(--line); }
