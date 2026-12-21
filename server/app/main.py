@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .api.v1 import generation, models, profiles
+from .api.v1 import generation, models, profiles, prompts
 from .core.config import ROOT, load_config
 from .core.database import open_database
 from .core.listen import listen_settings
@@ -37,6 +37,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 app.include_router(generation.router, prefix="/api/v1")
 app.include_router(profiles.router, prefix="/api/v1")
 app.include_router(models.router, prefix="/api/v1")
+app.include_router(prompts.router, prefix="/api/v1")
 
 dist = ROOT / "frontend" / "dist"
 if dist.is_dir():

@@ -14,7 +14,7 @@ class ProviderTests(IsolatedAsyncioTestCase):
     async def test_codex_discovery_and_generation(self):
         with tempfile.TemporaryDirectory() as directory:
             cli = Path(directory) / "codex"
-            cli.write_text('''#!/usr/bin/python3
+            cli.write_text(r'''#!/usr/bin/python3
 import json, os, sys
 from pathlib import Path
 assert "FAKE_MODEL_KEY" not in os.environ
@@ -32,7 +32,7 @@ if "app-server" in sys.argv:
 else:
     assert sys.argv[sys.argv.index("--model")+1] == "gpt-1"
     assert 'model_reasoning_effort="high"' in sys.argv
-    sys.stdin.read()
+    assert sys.stdin.read().startswith("custom prompt\n")
     Path(sys.argv[sys.argv.index("-o")+1]).write_text('{"recommended":"ok","short":"ok","technical":"ok","highlights":[],"gaps":[]}')
 ''')
             cli.chmod(0o700)
@@ -41,7 +41,8 @@ else:
                 self.assertEqual([m["model"] for m in result], ["gpt-1", "gpt-2"])
                 self.assertEqual(result[0]["efforts"], ["low", "high"])
                 data = await providers.generate({"provider": "codex", "model": "gpt-1",
-                                                 "reasoning_effort": "high", "key_envs": ["FAKE_MODEL_KEY"]}, "test")
+                                                 "reasoning_effort": "high", "key_envs": ["FAKE_MODEL_KEY"],
+                                                 "system_prompt": "custom prompt"}, "test")
                 self.assertEqual(data["recommended"], "ok")
 
     async def test_deepseek_discovery_and_thinking_parameters(self):
@@ -64,7 +65,7 @@ else:
             models = await model_discovery.discover_api(provider)
             self.assertEqual(models[0]["efforts"], ["none", "low", "high"])
             config = {"provider": "deepseek", "openai": provider | {"model": "deepseek-test", "json_mode": True},
-                      "timeout_seconds": 5}
+                      "timeout_seconds": 5, "system_prompt": "custom prompt"}
             await providers.generate(config | {"reasoning_effort": "none"}, "test")
             await providers.generate(config | {"reasoning_effort": "high"}, "test")
             await providers.generate(config | {"provider": "openai", "reasoning_effort": "low"}, "test")
@@ -74,3 +75,4 @@ else:
             self.assertEqual(seen[1]["reasoning_effort"], "high")
             self.assertNotIn("thinking", seen[2])
             self.assertEqual(seen[2]["reasoning_effort"], "low")
+            self.assertTrue(all(body["messages"][0]["content"] == "custom prompt" for body in seen))

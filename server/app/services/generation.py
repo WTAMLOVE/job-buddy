@@ -10,7 +10,8 @@ from fastapi import HTTPException
 from ..core.config import DATA
 from ..schemas.generation import GenerationRequest
 from .profiles import profiles
-from .providers import GenerationError, SYSTEM, generate
+from .prompts import prompt_document, system_prompt
+from .providers import GenerationError, generate
 
 
 class GenerationService:
@@ -60,7 +61,7 @@ class GenerationService:
         content = profile.read_text(encoding="utf-8-sig").strip()
         if not content or content.startswith("请先替换此模板"):
             raise HTTPException(400, "请先填写 data/profiles 下的个人资料并移除模板首行")
-        payload = json.dumps({"资料": content, "偏好": (DATA / "rules.md").read_text(encoding="utf-8-sig"),
+        payload = json.dumps({"资料": content, "偏好": prompt_document(DATA, "rules")["content"],
                               "岗位": request.model_dump(exclude={"force_refresh", "job_id", "profile", "model_id", "reasoning_effort"})}, ensure_ascii=False)
         if len(payload) > 60000:
             raise HTTPException(400, "输入过长，请精简个人资料或岗位描述")
@@ -68,8 +69,9 @@ class GenerationService:
             request.model_id, request.reasoning_effort, self.config["timeout_seconds"],
             use_default_effort="reasoning_effort" not in request.model_fields_set,
         )
+        cfg["system_prompt"] = system_prompt(prompt_document(DATA, "system")["content"])
         fingerprint_config = {key: value for key, value in cfg.items() if key != "key_envs"}
-        key = hashlib.sha256(json.dumps([SYSTEM, fingerprint_config, request.profile, request.job_id, payload], sort_keys=True).encode()).hexdigest()
+        key = hashlib.sha256(json.dumps([fingerprint_config, request.profile, request.job_id, payload], sort_keys=True).encode()).hexdigest()
         if key in self.pending:
             return self.tasks[self.pending[key].get_name()]
         state = dict(task_id=uuid4().hex, job_id=request.job_id, status="queued", cached=False,

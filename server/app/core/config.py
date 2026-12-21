@@ -12,7 +12,7 @@ PROFILES = DATA / "profiles"
 def load_config():
     first_run = not PROFILES.exists()
     PROFILES.mkdir(parents=True, exist_ok=True)
-    targets = [DATA / "config.toml", DATA / "rules.md"]
+    targets = [DATA / "config.toml", DATA / "rules.md", DATA / "prompt.md"]
     if first_run:
         targets.append(PROFILES / "default.md")
     for target in targets:
