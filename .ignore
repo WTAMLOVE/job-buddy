@@ -1,0 +1,23 @@
+# Dependencies and virtual environments
+node_modules/
+.venv/
+.pnpm-store/
+
+# Build output and caches
+frontend/dist/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.vite/
+coverage/
+
+# Local data, runtime files and configuration
+/data/
+/.run/
+*.log
+.env*
+!.env.example
+.vscode/
+.idea/
