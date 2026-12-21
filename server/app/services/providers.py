@@ -47,13 +47,18 @@ SYSTEM = """根据个人资料写中文 BOSS 直聘首次招呼语。只输出 J
 gaps 是最多三条资料未体现的岗位要求的字符串数组。没有就返回空数组。不得输出其他字段。"""
 
 
+def codex_environment(key_envs=()):
+    env = os.environ.copy()
+    for key in ("OPENAI_API_KEY", "CODEX_API_KEY", *key_envs):
+        env.pop(key, None)
+    return env
+
+
 async def codex(config, payload):
     exe = shutil.which("codex")
     if not exe:
         raise GenerationError("找不到 codex，请检查 CLI 安装及 PATH")
-    env = os.environ.copy()
-    for key in ("OPENAI_API_KEY", "CODEX_API_KEY", config.get("openai", {}).get("key_env", "")):
-        env.pop(key, None)
+    env = codex_environment(config.get("key_envs", []))
     with tempfile.TemporaryDirectory(prefix="jobbuddy-") as directory:
         schema = Path(directory, "schema.json")
         output = Path(directory, "answer.json")

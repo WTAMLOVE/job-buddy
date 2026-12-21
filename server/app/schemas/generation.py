@@ -9,5 +9,5 @@ class GenerationRequest(BaseModel):
     description: str = Field(min_length=10, max_length=16000)
     profile: str = Field(max_length=250)
     force_refresh: bool = False
-    model_id: str | None = Field(default=None, max_length=250)
-    reasoning_effort: str | None = Field(default=None, max_length=30)
+    model_id: str | None = Field(default=None, min_length=1, max_length=250)
+    reasoning_effort: str | None = Field(default=None, min_length=1, max_length=30)

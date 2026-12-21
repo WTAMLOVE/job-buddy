@@ -30,8 +30,9 @@ class ModelService:
             codex = {"name": "Codex CLI", "kind": "codex", "enabled": True,
                      "base_url": "", "key_env": "", "json_mode": True}
             self.state["providers"]["codex"] = codex
-            selected = self._add_model("codex", legacy.get("codex_model") or "", "Codex 默认模型" if not legacy.get("codex_model") else legacy["codex_model"],
-                                       source="discovered" if legacy.get("codex_model") else "manual")
+            codex_model = legacy.get("codex_model") or ""
+            selected = self._add_model("codex", codex_model, codex_model or "Codex 默认模型",
+                                       source="legacy" if codex_model else "manual")
             settings = legacy.get("openai")
             if settings:
                 kind = "deepseek" if "api.deepseek.com" in settings["base_url"] else "openai"
@@ -39,7 +40,7 @@ class ModelService:
                     "name": "DeepSeek" if kind == "deepseek" else "OpenAI 兼容 API", "kind": kind,
                     "enabled": legacy["provider"] == "openai" or bool(os.getenv(settings["key_env"])),
                     "base_url": settings["base_url"], "key_env": settings["key_env"], "json_mode": settings.get("json_mode", True)}
-                api_model = self._add_model(kind, settings["model"], settings["model"], source="discovered")
+                api_model = self._add_model(kind, settings["model"], settings["model"], source="legacy")
                 if legacy["provider"] == "openai":
                     selected = api_model
             self.state["settings"]["model_id"] = selected
@@ -86,7 +87,9 @@ class ModelService:
 
     def put_provider(self, payload: ProviderInput, pid=None):
         item = payload.model_dump()
-        if item["kind"] != "codex":
+        if item["kind"] == "codex":
+            item.update(base_url="", key_env="")
+        else:
             try:
                 item["base_url"] = api_base_url(item["base_url"])
             except (GenerationError, ValueError) as exc:
@@ -181,14 +184,14 @@ class ModelService:
             raise HTTPException(409, "服务商正在查询模型")
         self.refreshing.add(pid)
         try:
-            discovered = await discover(provider)
+            discovered = await discover(provider, self.key_envs())
             if self.state["providers"].get(pid) != provider:
                 raise HTTPException(409, "服务商已修改，请重新刷新")
-            if test:
-                return {"count": len(discovered)}
             # 先校验完整响应，再更新缓存，避免部分无效数据覆盖旧目录。
             discovered = [ModelInput(provider_id=pid, **item).model_dump(exclude={"provider_id", "enabled"})
                           for item in discovered]
+            if test:
+                return {"count": len(discovered)}
             found = set()
             for item in discovered:
                 mid = model_id(pid, item["model"])
@@ -196,8 +199,9 @@ class ModelService:
                 old = self.state["models"].get(mid)
                 if old is None:
                     self._add_model(pid, **item, source="discovered")
-                elif old["source"] == "discovered":
-                    old.update(efforts=item["efforts"], default_effort=item["default_effort"], available=True)
+                elif old["source"] in {"legacy", "discovered"}:
+                    old.update(efforts=item["efforts"], default_effort=item["default_effort"],
+                               available=True, source="discovered")
             for mid, item in self.state["models"].items():
                 if item["provider_id"] == pid and item["source"] == "discovered":
                     item["available"] = mid in found
@@ -216,18 +220,23 @@ class ModelService:
         finally:
             self.refreshing.discard(pid)
 
-    def resolve(self, mid, effort, timeout):
+    def key_envs(self):
+        return sorted({item["key_env"] for item in self.state["providers"].values() if item["key_env"]})
+
+    def resolve(self, mid, effort, timeout, *, use_default_effort=True):
         settings = self.settings()
         mid = mid or settings["model_id"]
         if not mid:
             raise HTTPException(400, "请在模型管理中设置默认模型或选择一个模型")
         model, provider = self.options(mid)
-        if effort is None:
+        if effort is None and use_default_effort:
             effort = settings["reasoning_effort"] if mid == settings["model_id"] else model["default_effort"]
         if effort is not None and effort not in model["efforts"]:
             raise HTTPException(422, "所选模型不支持该思考级别")
         config = {"provider": provider["kind"], "provider_id": model["provider_id"], "model_id": mid,
                   "model": model["model"], "reasoning_effort": effort, "timeout_seconds": timeout}
-        if provider["kind"] != "codex":
+        if provider["kind"] == "codex":
+            config["key_envs"] = self.key_envs()
+        else:
             config["openai"] = {key: provider[key] for key in ("base_url", "key_env", "json_mode")} | {"model": model["model"]}
         return config

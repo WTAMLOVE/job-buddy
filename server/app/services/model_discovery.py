@@ -6,20 +6,18 @@ import signal
 
 import httpx
 
-from .providers import GenerationError, api_base_url
+from .providers import GenerationError, api_base_url, codex_environment
 
 
-async def discover_codex():
+async def discover_codex(key_envs=()):
     exe = shutil.which("codex")
     if not exe:
         raise GenerationError("找不到 Codex CLI")
-    env = os.environ.copy()
-    for key in ("OPENAI_API_KEY", "CODEX_API_KEY"):
-        env.pop(key, None)
+    env = codex_environment(key_envs)
     proc = await asyncio.create_subprocess_exec(
         exe, "app-server", "-c", 'model_provider="openai"',
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL, env=env, start_new_session=True)
+        stderr=asyncio.subprocess.DEVNULL, env=env, start_new_session=True, limit=2**20)
 
     async def send(message):
         proc.stdin.write((json.dumps(message) + "\n").encode())
@@ -46,7 +44,7 @@ async def discover_codex():
             cursor = None
             request_id = 2
             while True:
-                params = {"limit": 100, "includeHidden": False}
+                params = {"limit": 30, "includeHidden": False}
                 if cursor:
                     params["cursor"] = cursor
                 result = await call(request_id, "model/list", params)
@@ -96,7 +94,7 @@ async def discover_api(provider):
     return models
 
 
-async def discover(provider):
+async def discover(provider, key_envs=()):
     if provider["kind"] == "codex":
-        return await discover_codex()
+        return await discover_codex(key_envs)
     return await discover_api(provider)

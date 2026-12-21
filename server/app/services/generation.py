@@ -64,8 +64,12 @@ class GenerationService:
                               "岗位": request.model_dump(exclude={"force_refresh", "job_id", "profile", "model_id", "reasoning_effort"})}, ensure_ascii=False)
         if len(payload) > 60000:
             raise HTTPException(400, "输入过长，请精简个人资料或岗位描述")
-        cfg = self.models.resolve(request.model_id, request.reasoning_effort, self.config["timeout_seconds"])
-        key = hashlib.sha256(json.dumps([SYSTEM, cfg, request.profile, request.job_id, payload]).encode()).hexdigest()
+        cfg = self.models.resolve(
+            request.model_id, request.reasoning_effort, self.config["timeout_seconds"],
+            use_default_effort="reasoning_effort" not in request.model_fields_set,
+        )
+        fingerprint_config = {key: value for key, value in cfg.items() if key != "key_envs"}
+        key = hashlib.sha256(json.dumps([SYSTEM, fingerprint_config, request.profile, request.job_id, payload], sort_keys=True).encode()).hexdigest()
         if key in self.pending:
             return self.tasks[self.pending[key].get_name()]
         state = dict(task_id=uuid4().hex, job_id=request.job_id, status="queued", cached=False,
