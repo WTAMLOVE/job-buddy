@@ -3,6 +3,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import MarkdownIt from 'markdown-it'
 import { BriefcaseBusiness, Check, Eye, FileText, PencilLine, Plus, Save, Trash2, Upload } from 'lucide-vue-next'
 import { profiles } from './profiles'
+import ModelManager from './ModelManager.vue'
+
+const tab = ref('profiles')
 
 const markdown = new MarkdownIt({ breaks: true }).disable('image')
 const names = ref([])
@@ -103,7 +106,7 @@ function beforeUnload(event) {
 }
 
 function shortcut(event) {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+  if (tab.value === 'profiles' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault()
     save()
   }
@@ -126,9 +129,12 @@ onUnmounted(() => {
 <template>
   <header>
     <div class="brand"><BriefcaseBusiness />JobBuddy</div>
-    <span>简历管理</span>
+    <div class="app-tabs">
+      <button :aria-pressed="tab === 'profiles'" @click="tab = 'profiles'">简历管理</button>
+      <button :aria-pressed="tab === 'models'" @click="tab = 'models'">AI 模型管理</button>
+    </div>
   </header>
-  <main>
+  <main v-show="tab === 'profiles'">
     <aside>
       <h1>我的简历 <small>{{ names.length }}</small></h1>
       <div class="row profile-actions">
@@ -168,4 +174,5 @@ onUnmounted(() => {
       </footer>
     </section>
   </main>
+  <ModelManager v-if="tab === 'models'" />
 </template>

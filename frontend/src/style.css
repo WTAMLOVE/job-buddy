@@ -101,3 +101,8 @@ footer svg { color: var(--accent); }
   input { font-size: 18px; }
   section { height: max(460px, 100dvh - 235px); }
 }
+
+.app-tabs { display: flex; align-items: center; gap: 7px; }
+.app-tabs button { color: #586978; }
+.app-tabs [aria-pressed=true] { background: #e4f5f0; color: var(--accent); }
+@media (max-width: 480px) { header { padding-inline: 12px; gap: 10px; } .brand { font-size: 17px; } .brand svg { width: 28px; height: 28px; } .app-tabs button { padding: 7px; font-size: 13px; } }
